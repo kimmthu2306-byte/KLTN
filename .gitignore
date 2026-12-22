@@ -1,4 +1,5 @@
 .venv/
+.venv.broken*/
 data/
 archive/
 outputs/
@@ -7,6 +8,7 @@ holdout_*/
 hybrid_*/
 paired_v*/
 pipeline/logs/
+pipeline/backups/
 /reports/
 __pycache__/
 *.py[cod]

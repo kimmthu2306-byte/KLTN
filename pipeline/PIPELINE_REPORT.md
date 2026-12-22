@@ -1,23 +1,23 @@
 # Báo cáo kiểm kê và pipeline
 
-Ngày kiểm tra: 2026-12-22. Workspace: `C:\Users\me\Downloads\KLTN`.
-Đây là báo cáo tĩnh; **không có bước pipeline thật nào được chạy**.
+Ngày kiểm tra: 2026-12-22. Workspace: `D:\KLTN\KLTN`.
+Báo cáo này đã được cập nhật sau khi chạy pipeline trên workspace hiện tại.
 
 ## 1. Tóm tắt
 
 | Chỉ số | Kết quả |
 |---|---:|
 | Tổng bước / kind | 44: AUTO 32, MANUAL 5, EXTERNAL 1, DIAGNOSTIC 5, DISABLED 1 |
-| Trạng thái `--list` / `--dry-run` | SKIP 37, BLOCKED 1 (D0), BLOCKED-PARTIAL 1 (D1), NOT-TRACKED 4 (D3/D7/D8/D10), DISABLED 1 (D17), RUN 0 |
+| Trạng thái `--list` / `--dry-run` | SKIP 38, BLOCKED 1 (D0), NOT-TRACKED 4 (D3/D7/D8/D10), DISABLED 1 (D17), RUN 0 |
 | Selftest | PASS 13/13 kịch bản tổng hợp; chỉ chạy fixture trong thư mục tạm |
 | Audit sâu sau sửa | 220 VALID, 16 VALID(via-link), 1 MISSING bắt buộc, 1 OPTIONAL-MISSING, 0 INVALID; 24 `JUNCTION-SAME-TARGET` |
 | Baseline ngoài `pipeline/` | [`baseline_manifest_20261222_221629_664231.csv`](./logs/baseline_manifest_20261222_221629_664231.csv): 2,341 entries (10 links, 1 dependency summary); verify `NEW=0, MISSING=0, CHANGED=0`. Workspace không có `.git/`. |
 
 Audit sâu mới nhất ở [audit log](./logs/audit_20261222_221848_731278.md#L1); chỉ đọc outputs và không chạy bước project.
 
-**D1:** `reports/coverage/clean_all.csv` là output bắt buộc đang thiếu. `reports/coverage/clean_all.parquet` cũng chưa có nhưng là output tùy chọn, không phải blocker. Audit ban đầu gắn nhãn parquet là `MISSING` giống output bắt buộc; đã sửa audit để ghi `OPTIONAL-MISSING`, thêm test hồi quy, và chạy lại selftest/audit.
+**D1:** `reports/coverage/clean_all.csv` đã được tạo ở thư mục tạm và chép an toàn vào workspace sau khi 5 file đồng hash và `03_page_gaps.csv` được xác nhận rỗng ở cả bản cũ lẫn bản mới. Bản cũ của `03_page_gaps.csv` đã được sao lưu trước khi thay bằng header mới.
 
-**Kết luận junction:** Cả 10 link trong scope là Windows junction với target tuyệt đối nằm trong project root. Bốn đường dẫn output hiện hành trỏ tới thư mục alternate; 24 file pairs là cùng target, không phải 24 bản sao độc lập. Runner cho phép đọc/validate qua link, nhưng không ghi, di chuyển, xóa, snapshot hoặc backup qua link.
+**Kết luận thư mục:** Trên workspace `D:\KLTN\KLTN`, 10 cặp thư mục trong scope đều là thư mục thật, không phải junction. Mười cặp được so sánh đầy đủ và đều `IDENTICAL`; báo cáo junction cũ trong tài liệu này phản ánh workspace `C:\Users\me\Downloads\KLTN`, không phải workspace hiện tại.
 
 ## 2. Cấu trúc project
 

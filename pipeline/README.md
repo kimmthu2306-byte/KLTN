@@ -33,11 +33,11 @@ not a guaranteed one-command end-to-end run. For example, D1 currently lacks
 `reports/coverage/clean_all.csv`, while C10 requires a fresh confirmation.
 Inspect the `--list`/`--dry-run` reasons rather than forcing a blocked step.
 
-The current project uses Windows junctions. ZIP/extraction tools may not
-preserve them, and junctions are not portable to every OS. After extraction,
-check the audit's linked outputs before running the pipeline; this workspace
-currently reports 37 SKIP and 0 RUN, but the extracted copy may differ. This
-workspace's baseline manifest is a local snapshot, not a ZIP integrity check.
+ZIP/extraction tools may not preserve Windows junctions, and junctions are not
+portable to every OS. After extraction, check the audit's linked outputs before
+running the pipeline. In the current `D:\KLTN\KLTN` workspace, the 10 known
+output pairs are independent directories and are byte-for-byte identical,
+rather than junction aliases.
 
 ## Safe inspection commands
 
