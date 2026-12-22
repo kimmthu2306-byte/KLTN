@@ -1,0 +1,17 @@
+# Script 20 chỉ dùng sự kiện có verified: true và role: in_window.
+# Chốt danh sách và ghi SHA-256 trước khi chạy script 20.
+# Schema từng sự kiện:
+#   id: string
+#   name: string
+#   start_time: ISO 8601 có múi giờ +07:00
+#   end_time: ISO 8601 có múi giờ +07:00 (tùy chọn)
+#   type: appeal | announcement | media | bank | other
+#   role: in_window | context_only
+#   source_title: string (để trống nếu project không có nguồn)
+#   source_url: string (để trống nếu project không có nguồn)
+#   accessed_date: date (để trống nếu không có trong project)
+#   notes: string
+#   verified: boolean (mặc định false)
+#
+# Không tìm thấy trong project lịch sự kiện ngoại sinh có tên/nguồn để điền.
+events: []

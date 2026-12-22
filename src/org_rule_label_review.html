@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chấm nhãn thủ công</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; }
+
+    button, input, select { font: inherit; }
+
+    button {
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      color: #172033;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: #eef4ff; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+
+    .primary {
+      border-color: #1d4ed8;
+      color: #fff;
+      background: #1d4ed8;
+    }
+
+    .primary:hover:not(:disabled) { background: #1e40af; }
+
+    header {
+      padding: 24px max(20px, calc((100vw - 1180px) / 2));
+      color: #fff;
+      background: #172554;
+    }
+
+    header h1 { margin: 0 0 6px; font-size: 24px; }
+    header p { margin: 0; color: #dbeafe; }
+
+    main { width: min(1180px, calc(100% - 32px)); margin: 24px auto 48px; }
+
+    .panel {
+      margin-bottom: 16px;
+      padding: 18px;
+      border: 1px solid #dbe3ee;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 2px 8px #1725540a;
+    }
+
+    .loaders {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .file-picker {
+      display: grid;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .file-picker small, .muted { color: #64748b; font-weight: 400; }
+    input[type="file"] { width: 100%; font-size: 14px; }
+
+    .privacy-note {
+      margin: 14px 0 0;
+      color: #475569;
+      font-size: 14px;
+    }
+
+    .toolbar, .navigation, .exports, .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar { justify-content: space-between; }
+    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    .search {
+      width: min(320px, 70vw);
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+
+    .check-label { display: inline-flex; align-items: center; gap: 7px; }
+
+    .status-row {
+      justify-content: space-between;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      color: #475569;
+      font-size: 14px;
+    }
+
+    #message { min-height: 20px; margin: 12px 0 0; color: #166534; }
+    #message.error { color: #b91c1c; }
+    #draft-notice { display: none; margin-top: 12px; padding: 12px; border-radius: 8px; background: #eff6ff; }
+    #draft-notice p { margin: 0 0 9px; }
+
+    .navigation { justify-content: space-between; }
+    .position { color: #475569; font-variant-numeric: tabular-nums; }
+
+    .record-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .record-head h2 { margin: 0; font-size: 18px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { padding: 5px 9px; border-radius: 999px; background: #eff6ff; color: #1e40af; font-size: 13px; }
+    .badge.done { background: #dcfce7; color: #166534; }
+    .badge.pending { background: #fef3c7; color: #92400e; }
+
+    .text-block {
+      padding: 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .text-block h3, .labels h3 { margin: 0 0 9px; font-size: 14px; color: #475569; }
+    .text-block pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.55; }
+    details { margin-top: 10px; color: #475569; }
+    details pre { margin-top: 8px; }
+
+    .labels { margin-top: 20px; }
+    .field-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .annotation-guidance {
+      margin: 0 0 14px;
+      padding: 11px 12px;
+      border-radius: 8px;
+      color: #334155;
+      background: #f1f5f9;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .review-control {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid #fcd34d;
+      border-radius: 8px;
+      background: #fffbeb;
+    }
+
+    .review-control p { margin: 7px 0 0; color: #78350f; font-size: 13px; line-height: 1.4; }
+
+    .field {
+      display: grid;
+      align-content: start;
+      gap: 7px;
+      padding: 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+
+    .field label { font-weight: 650; }
+    .field p { min-height: 36px; margin: 0; color: #64748b; font-size: 13px; line-height: 1.4; }
+
+    .field select {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+    }
+
+    .suggestions { margin-top: 16px; padding: 12px; border-radius: 8px; background: #f8fafc; }
+    .suggestions h3 { margin: 0 0 8px; font-size: 14px; }
+    .suggestion-row { padding: 5px 0; border-top: 1px solid #e2e8f0; }
+    .empty-state { padding: 30px 10px; color: #64748b; text-align: center; }
+
+    .exports { justify-content: flex-end; }
+    .exports h2 { margin: 0 auto 0 0; font-size: 16px; }
+
+    @media (max-width: 760px) {
+      .loaders, .field-list { grid-template-columns: 1fr; }
+      .record-head { flex-direction: column; }
+      .toolbar, .toolbar-left, .toolbar-right { align-items: stretch; }
+      .toolbar { flex-direction: column; }
+      .search { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Chấm nhãn người gửi - ứng viên luật tổ chức</h1>
+    <p>50 mục trong mẫu cân bằng từ khóa tổ chức. Chỉ gán `manual_sender_type`; không coi `rule_candidate` là nhãn đã xác nhận.</p>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="load-title">
+      <h2 id="load-title">1. Nạp dữ liệu</h2>
+      <div class="loaders">
+        <label class="file-picker">
+          Dữ liệu cần chấm
+          <input id="data-file" type="file" accept=".csv,.json,text/csv,application/json">
+          <small>Chọn hand_eval.csv hoặc JSON đã xuất từ trang này.</small>
+        </label>
+        <label class="file-picker">
+          Schema nhãn
+          <input id="schema-file" type="file" accept=".json,application/json">
+          <small>Chọn data/labeling/labels.json.</small>
+        </label>
+        <label class="file-picker">
+          Gợi ý từ model (tùy chọn)
+          <input id="model-file" type="file" accept=".jsonl,.json,application/json">
+          <small>Chọn file labels_llm_*.jsonl; mặc định nhãn model bị ẩn để chấm độc lập.</small>
+        </label>
+      </div>
+      <p class="privacy-note">Bản nháp lưu content_id, nhãn và trạng thái rà soát trong localStorage. Hãy tải CSV/JSON định kỳ để có bản sao lưu.</p>
+      <div id="draft-notice" role="status">
+        <p id="draft-message"></p>
+        <button id="restore-draft" type="button" class="primary">Khôi phục nháp</button>
+        <button id="skip-draft" type="button">Bỏ qua nháp</button>
+      </div>
+      <p id="message" role="status" aria-live="polite">Chọn dữ liệu và schema để bắt đầu.</p>
+    </section>
+
+    <section class="panel" aria-label="Điều khiển danh sách">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <label class="check-label"><input id="pending-only" type="checkbox"> Chỉ mục chưa chốt (thiếu nhãn/cần rà soát)</label>
+          <input id="search" class="search" type="search" placeholder="Tìm trong nội dung hoặc mã" aria-label="Tìm nội dung hoặc mã">
+        </div>
+        <div class="toolbar-right">
+          <label class="check-label"><input id="show-model" type="checkbox" disabled> Hiện gợi ý model</label>
+        </div>
+      </div>
+      <div class="status-row">
+        <span id="progress">Chưa nạp dữ liệu</span>
+        <span id="draft-status">Chưa có nháp</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Bản ghi và nhãn">
+      <div class="navigation">
+        <button id="previous" type="button" disabled>← Trước</button>
+        <span id="position" class="position">—</span>
+        <button id="next" type="button" disabled>Tiếp →</button>
+      </div>
+
+      <div id="record" hidden>
+        <div class="record-head">
+          <div>
+            <h2 id="record-title"></h2>
+            <div id="record-badges" class="badges"></div>
+          </div>
+        </div>
+        <div class="text-block">
+          <h3>Nội dung chuẩn hóa</h3>
+          <pre id="text"></pre>
+          <details id="raw-details" hidden>
+            <summary>Nội dung gốc</summary>
+            <pre id="raw-text"></pre>
+          </details>
+        </div>
+        <div class="labels">
+          <h3>Nhãn thủ công</h3>
+          <p id="annotation-guidance" class="annotation-guidance" hidden></p>
+          <div id="fields" class="field-list"></div>
+          <div class="review-control">
+            <label class="check-label">
+              <input id="needs-review" type="checkbox">
+              Cần rà soát
+            </label>
+            <p>Nếu nội dung mơ hồ, không đọc được hoặc chuẩn hóa làm mất căn cứ, hãy để trống trường chưa kết luận và bật trạng thái này. Đây là metadata, không phải nhãn model.</p>
+          </div>
+        </div>
+        <div id="suggestions" class="suggestions" hidden>
+          <h3>Gợi ý từ model (chỉ để đối chiếu)</h3>
+          <div id="suggestion-fields"></div>
+        </div>
+      </div>
+
+      <div id="empty-state" class="empty-state">Nạp file dữ liệu và schema để hiển thị bản ghi.</div>
+    </section>
+
+    <section class="panel exports" aria-label="Tải kết quả">
+      <h2>Xuất kết quả</h2>
+      <button id="export-csv" type="button" disabled>Tải CSV</button>
+      <button id="export-json" type="button" disabled>Tải JSON</button>
+      <button id="clear-draft" type="button" disabled>Xóa nháp đã lưu</button>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const dataFile = $("data-file");
+    const schemaFile = $("schema-file");
+    const modelFile = $("model-file");
+    const message = $("message");
+    const draftNotice = $("draft-notice");
+    const draftMessage = $("draft-message");
+    const pendingOnly = $("pending-only");
+    const search = $("search");
+    const showModel = $("show-model");
+    const fieldsContainer = $("fields");
+    const allowedByField = new Map();
+    const REVIEW_STATUS_NEEDS_REVIEW = "needs_review";
+    let rows = [];
+    let headers = [];
+    let fields = [];
+    let schema = null;
+    let currentIndex = -1;
+    let suggestions = new Map();
+    let storageKey = "";
+    let fingerprint = "";
+    let pendingRestore = null;
+    let hasSavedDraft = false;
+
+    function setMessage(text, isError = false) {
+      message.textContent = text;
+      message.classList.toggle("error", isError);
+    }
+
+    function parseCsv(text) {
+      const source = text.replace(/^\uFEFF/, "");
+      const records = [];
+      let record = [];
+      let value = "";
+      let quoted = false;
+
+      for (let i = 0; i < source.length; i += 1) {
+        const char = source[i];
+        if (quoted) {
+          if (char === '"' && source[i + 1] === '"') {
+            value += '"';
+            i += 1;
+          } else if (char === '"') {
+            quoted = false;
+          } else {
+            value += char;
+          }
+        } else if (char === '"' && value === "") {
+          quoted = true;
+        } else if (char === ",") {
+          record.push(value);
+          value = "";
+        } else if (char === "\n" || char === "\r") {
+          if (char === "\r" && source[i + 1] === "\n") i += 1;
+          record.push(value);
+          if (record.some((cell) => cell !== "")) records.push(record);
+          record = [];
+          value = "";
+        } else {
+          value += char;
+        }
+      }
+
+      if (quoted) throw new Error("CSV có dấu ngoặc kép chưa đóng.");
+      record.push(value);
+      if (record.some((cell) => cell !== "")) records.push(record);
+      if (records.length < 2) throw new Error("CSV không có dòng dữ liệu.");
+
+      const columns = records[0].map((cell) => cell.trim());
+      if (columns.some((column) => !column)) throw new Error("CSV có tên cột rỗng.");
+      if (new Set(columns).size !== columns.length) throw new Error("CSV có tên cột trùng nhau.");
+
+      const parsedRows = records.slice(1).map((cells, rowIndex) => {
+        if (cells.length > columns.length) {
+          throw new Error(`Dòng CSV ${rowIndex + 2} có nhiều ô hơn tiêu đề.`);
+        }
+        return Object.fromEntries(columns.map((column, i) => [column, cells[i] ?? ""]));
+      });
+      return { headers: columns, rows: parsedRows };
+    }
+
+    function parseJsonData(text) {
+      const parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+      const data = Array.isArray(parsed) ? parsed : parsed && parsed.rows;
+      if (!Array.isArray(data) || data.some((row) => !row || Array.isArray(row) || typeof row !== "object")) {
+        throw new Error("JSON phải là mảng các bản ghi hoặc object có thuộc tính rows.");
+      }
+      const columns = [];
+      for (const row of data) {
+        for (const key of Object.keys(row)) {
+          if (!columns.includes(key)) columns.push(key);
+        }
+      }
+      if (!columns.length || !data.length) throw new Error("JSON không có bản ghi.");
+      return {
+        headers: columns,
+        rows: data.map((row) => Object.fromEntries(columns.map((column) => [
+          column,
+          row[column] == null ? "" : typeof row[column] === "string" ? row[column] : JSON.stringify(row[column])
+        ])))
+      };
+    }
+
+    function parseModelJsonl(text) {
+      const result = new Map();
+      const lines = text.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i += 1) {
+        if (!lines[i].trim()) continue;
+        let row;
+        try {
+          row = JSON.parse(lines[i]);
+        } catch {
+          throw new Error(`JSONL model không hợp lệ ở dòng ${i + 1}.`);
+        }
+        if (row && row.labels && row.content_id != null) {
+          result.set(String(row.content_id), row.labels);
+        }
+      }
+      return result;
+    }
+
+    function hashDataset() {
+      let first = 2166136261;
+      let second = 2246822519;
+      const add = (value) => {
+        for (let i = 0; i < value.length; i += 1) {
+          const code = value.charCodeAt(i);
+          first = Math.imul(first ^ code, 16777619) >>> 0;
+          second = Math.imul(second ^ code, 3266489917) >>> 0;
+        }
+      };
+      add(headers.filter((header) => header !== "review_status").join("\u001f"));
+      add(fields.join("\u001f"));
+      for (const row of rows) {
+        add(String(row.content_id));
+        add(String(row.text ?? ""));
+        add("\u001e");
+      }
+      return `${first.toString(16)}-${second.toString(16)}-${rows.length}`;
+    }
+
+    function isValidLabel(field, value) {
+      return allowedByField.get(field)?.has(value) ?? false;
+    }
+
+    function hasAllLabels(row) {
+      return fields.every((field) => isValidLabel(field, row[field]));
+    }
+
+    function isComplete(row) {
+      return hasAllLabels(row) && row.review_status !== REVIEW_STATUS_NEEDS_REVIEW;
+    }
+
+    function countComplete() {
+      return rows.reduce((count, row) => count + Number(isComplete(row)), 0);
+    }
+
+    function countNeedsReview() {
+      return rows.reduce((count, row) => count + Number(row.review_status === REVIEW_STATUS_NEEDS_REVIEW), 0);
+    }
+
+    function getMatchingIndices() {
+      const query = search.value.trim().toLocaleLowerCase();
+      return rows.map((row, index) => ({ row, index })).filter(({ row }) => {
+        if (pendingOnly.checked && isComplete(row)) return false;
+        if (!query) return true;
+        return Object.values(row).some((value) => String(value).toLocaleLowerCase().includes(query));
+      }).map(({ index }) => index);
+    }
+
+    function makeBadge(text, className = "") {
+      const badge = document.createElement("span");
+      badge.className = `badge ${className}`.trim();
+      badge.textContent = text;
+      return badge;
+    }
+
+    function refreshProgress(matches = getMatchingIndices()) {
+      $("progress").textContent = rows.length
+        ? `${countComplete().toLocaleString()} / ${rows.length.toLocaleString()} đã chốt · ${countNeedsReview().toLocaleString()} cần rà soát · ${matches.length.toLocaleString()} mục đang hiển thị`
+        : "Chưa nạp dữ liệu";
+      $("export-csv").disabled = !rows.length || !schema;
+      $("export-json").disabled = !rows.length || !schema;
+      $("clear-draft").disabled = !hasSavedDraft;
+    }
+
+    function renderSuggestions(row) {
+      const panel = $("suggestions");
+      const target = $("suggestion-fields");
+      target.replaceChildren();
+      if (!showModel.checked || !suggestions.has(String(row.content_id))) {
+        panel.hidden = true;
+        return;
+      }
+      const modelLabels = suggestions.get(String(row.content_id));
+      for (const field of fields) {
+        const line = document.createElement("div");
+        line.className = "suggestion-row";
+        const value = modelLabels[field];
+        line.textContent = `${field}: ${value == null ? "(không có nhãn)" : value}`;
+        target.append(line);
+      }
+      panel.hidden = false;
+    }
+
+    function render(preferredIndex = currentIndex, preferNext = false) {
+      const matches = getMatchingIndices();
+      refreshProgress(matches);
+      const record = $("record");
+      const empty = $("empty-state");
+      const position = $("position");
+
+      if (!rows.length || !schema) {
+        currentIndex = -1;
+        record.hidden = true;
+        empty.hidden = false;
+        empty.textContent = !rows.length
+          ? "Nạp file dữ liệu và schema để hiển thị bản ghi."
+          : "Dữ liệu đã nạp; hãy nạp schema nhãn.";
+        position.textContent = "—";
+        $("previous").disabled = true;
+        $("next").disabled = true;
+        return;
+      }
+
+      if (!matches.length) {
+        currentIndex = -1;
+        record.hidden = true;
+        empty.hidden = false;
+        empty.textContent = "Không còn mục khớp bộ lọc. Bỏ lọc hoặc xóa từ khóa tìm kiếm.";
+        position.textContent = "0 / 0";
+        $("previous").disabled = true;
+        $("next").disabled = true;
+        return;
+      }
+
+      if (!matches.includes(preferredIndex)) {
+        currentIndex = preferNext
+          ? (matches.find((index) => index > preferredIndex) ?? matches[0])
+          : matches[0];
+      } else {
+        currentIndex = preferredIndex;
+      }
+
+      const matchPosition = matches.indexOf(currentIndex);
+      const row = rows[currentIndex];
+      record.hidden = false;
+      empty.hidden = true;
+      position.textContent = `${matchPosition + 1} / ${matches.length}`;
+      $("previous").disabled = matchPosition === 0;
+      $("next").disabled = matchPosition === matches.length - 1;
+      $("record-title").textContent = `Mục ${row.content_id}`;
+      $("record-badges").replaceChildren(
+        makeBadge(`ID ${row.content_id}`),
+        makeBadge(`Số dòng: ${row.count || "—"}`),
+        ...(row.source ? [makeBadge(`Nguồn: ${row.source}`)] : []),
+        ...(String(row.is_eval) === "1" ? [makeBadge("Mẫu đánh giá", "pending")] : []),
+        makeBadge(
+          row.review_status === REVIEW_STATUS_NEEDS_REVIEW
+            ? "Cần rà soát"
+            : hasAllLabels(row) ? "Đã chấm đủ" : "Còn thiếu nhãn",
+          isComplete(row) ? "done" : "pending"
+        )
+      );
+      $("text").textContent = row.text || "(không có nội dung)";
+      $("needs-review").checked = row.review_status === REVIEW_STATUS_NEEDS_REVIEW;
+
+      const rawDetails = $("raw-details");
+      rawDetails.hidden = !row.raw_example;
+      $("raw-text").textContent = row.raw_example || "";
+      fieldsContainer.replaceChildren();
+
+      for (const field of fields) {
+        const spec = schema.fields[field];
+        const wrapper = document.createElement("div");
+        wrapper.className = "field";
+        const label = document.createElement("label");
+        label.htmlFor = `field-${field}`;
+        label.textContent = field;
+        const description = document.createElement("p");
+        description.textContent = spec.mo_ta || "";
+        const select = document.createElement("select");
+        select.id = `field-${field}`;
+        select.setAttribute("aria-label", field);
+
+        const blank = document.createElement("option");
+        blank.value = "";
+        blank.textContent = "— Chọn nhãn —";
+        select.append(blank);
+
+        const currentValue = row[field] || "";
+        if (currentValue && !isValidLabel(field, currentValue)) {
+          const invalid = document.createElement("option");
+          invalid.value = currentValue;
+          invalid.textContent = `Không hợp lệ: ${currentValue} (hãy chọn lại)`;
+          select.append(invalid);
+          select.value = currentValue;
+        }
+
+        for (const [value, meaning] of Object.entries(spec.values)) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = `${value} — ${meaning}`;
+          select.append(option);
+        }
+        if (isValidLabel(field, currentValue)) select.value = currentValue;
+        select.addEventListener("change", () => {
+          row[field] = select.value;
+          saveDraft();
+          render(currentIndex, true);
+        });
+        wrapper.append(label, description, select);
+        fieldsContainer.append(wrapper);
+      }
+
+      renderSuggestions(row);
+    }
+
+    function renderAnnotationGuidance() {
+      const guidance = $("annotation-guidance");
+      const rules = Array.isArray(schema?.annotation_guidance) ? schema.annotation_guidance : [];
+      guidance.textContent = rules.join(" ");
+      guidance.hidden = rules.length === 0;
+    }
+
+    function readDraft() {
+      if (!storageKey) return null;
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return null;
+        const draft = JSON.parse(raw);
+        if (draft.version !== 1 || draft.fingerprint !== fingerprint || !draft.labels) {
+          setMessage("Có nháp cũ không khớp dữ liệu hiện tại; không tự khôi phục.", true);
+          return null;
+        }
+        return draft;
+      } catch (error) {
+        if (error instanceof DOMException) {
+          setMessage("Trình duyệt không cho đọc localStorage; hãy dùng nút tải CSV/JSON để lưu tiến độ.", true);
+          return null;
+        }
+        throw error;
+      }
+    }
+
+    function saveDraft() {
+      if (!storageKey) return;
+      const labels = {};
+      for (const row of rows) {
+        const values = Object.fromEntries([
+          ...fields.map((field) => [field, row[field] || ""]),
+          ["review_status", row.review_status || ""],
+        ]);
+        if (Object.values(values).some(Boolean)) labels[String(row.content_id)] = values;
+      }
+      const draft = { version: 1, fingerprint, updatedAt: new Date().toISOString(), labels };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(draft));
+        hasSavedDraft = true;
+        $("draft-status").textContent = `Đã lưu nháp lúc ${new Date(draft.updatedAt).toLocaleTimeString()}`;
+        $("clear-draft").disabled = false;
+        setMessage("Nhãn và trạng thái rà soát đã được lưu nháp trên trình duyệt.");
+      } catch (error) {
+        if (error instanceof DOMException) {
+          $("draft-status").textContent = "Không lưu được nháp — hãy tải CSV/JSON.";
+          setMessage("Không lưu được nháp trong trình duyệt. Hãy tải CSV/JSON để tránh mất tiến độ.", true);
+          return;
+        }
+        throw error;
+      }
+    }
+
+    function offerDraftRestore() {
+      pendingRestore = readDraft();
+      hasSavedDraft = Boolean(pendingRestore);
+      $("clear-draft").disabled = !hasSavedDraft;
+      if (!pendingRestore) {
+        draftNotice.style.display = "none";
+        $("draft-status").textContent = "Chưa có nháp phù hợp";
+        return;
+      }
+      draftMessage.textContent = `Tìm thấy nháp đã lưu ${new Date(pendingRestore.updatedAt).toLocaleString()}. Khôi phục sẽ ghi đè nhãn và trạng thái rà soát trong file đã nạp.`;
+      draftNotice.style.display = "block";
+      $("draft-status").textContent = "Có nháp cần xác nhận khôi phục";
+    }
+
+    function initializeWorkspace() {
+      if (!rows.length || !schema) {
+        render();
+        return;
+      }
+      fields = Object.keys(schema.fields);
+      allowedByField.clear();
+      for (const field of fields) {
+        allowedByField.set(field, new Set(Object.keys(schema.fields[field].values)));
+        if (!headers.includes(field)) headers.push(field);
+      }
+      fingerprint = hashDataset();
+      storageKey = `label-review-v1-${fingerprint}`;
+      showModel.disabled = suggestions.size === 0;
+      if (suggestions.size === 0) showModel.checked = false;
+      offerDraftRestore();
+      currentIndex = 0;
+      render(0);
+    }
+
+    dataFile.addEventListener("change", async () => {
+      const file = dataFile.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = file.name.toLowerCase().endsWith(".json") ? parseJsonData(text) : parseCsv(text);
+        const ids = new Set();
+        parsed.rows.forEach((row, index) => {
+          const id = String(row.content_id || "").trim();
+          if (!id) throw new Error(`Thiếu content_id ở dòng dữ liệu ${index + 1}.`);
+          if (ids.has(id)) throw new Error(`content_id ${id} bị lặp trong dữ liệu.`);
+          ids.add(id);
+          row.content_id = id;
+          const reviewStatus = String(row.review_status || "").trim();
+          if (reviewStatus && reviewStatus !== REVIEW_STATUS_NEEDS_REVIEW) {
+            throw new Error(`review_status không hợp lệ ở dòng dữ liệu ${index + 1}.`);
+          }
+          row.review_status = reviewStatus;
+        });
+        rows = parsed.rows;
+        headers = parsed.headers;
+        if (!headers.includes("review_status")) headers.push("review_status");
+        currentIndex = 0;
+        setMessage(`Đã nạp ${rows.length.toLocaleString()} bản ghi từ ${file.name}.`);
+        initializeWorkspace();
+      } catch (error) {
+        setMessage(`Không nạp được dữ liệu: ${error.message}`, true);
+      }
+    });
+
+    schemaFile.addEventListener("change", async () => {
+      const file = schemaFile.files[0];
+      if (!file) return;
+      try {
+        const loaded = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+        if (!loaded.fields || !Object.keys(loaded.fields).length) {
+          throw new Error("Schema cần có object fields.");
+        }
+        for (const [field, spec] of Object.entries(loaded.fields)) {
+          if (!spec.values || !Object.keys(spec.values).length) {
+            throw new Error(`Schema của ${field} không có values.`);
+          }
+        }
+        schema = loaded;
+        renderAnnotationGuidance();
+        setMessage(`Đã nạp schema với ${Object.keys(schema.fields).length} trường.`);
+        initializeWorkspace();
+      } catch (error) {
+        setMessage(`Không nạp được schema: ${error.message}`, true);
+      }
+    });
+
+    modelFile.addEventListener("change", async () => {
+      const file = modelFile.files[0];
+      if (!file) {
+        suggestions = new Map();
+        showModel.checked = false;
+        showModel.disabled = true;
+        render();
+        return;
+      }
+      try {
+        const text = await file.text();
+        if (file.name.toLowerCase().endsWith(".jsonl")) {
+          suggestions = parseModelJsonl(text);
+        } else {
+          const parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+          const records = Array.isArray(parsed) ? parsed : parsed.records;
+          if (!Array.isArray(records)) throw new Error("JSON gợi ý phải là mảng hoặc object có records.");
+          suggestions = new Map(records
+            .filter((row) => row && row.labels && row.content_id != null)
+            .map((row) => [String(row.content_id), row.labels]));
+        }
+        showModel.disabled = suggestions.size === 0;
+        if (!suggestions.size) showModel.checked = false;
+        setMessage(`Đã nạp gợi ý model cho ${suggestions.size.toLocaleString()} mục; gợi ý đang ${showModel.checked ? "hiện" : "ẩn"}.`);
+        render();
+      } catch (error) {
+        setMessage(`Không nạp được file gợi ý: ${error.message}`, true);
+      }
+    });
+
+    $("restore-draft").addEventListener("click", () => {
+      if (!pendingRestore) return;
+      for (const row of rows) {
+        const saved = pendingRestore.labels[String(row.content_id)];
+        if (!saved) continue;
+        for (const field of fields) {
+          if (isValidLabel(field, saved[field])) row[field] = saved[field];
+        }
+        if (saved.review_status === REVIEW_STATUS_NEEDS_REVIEW || saved.review_status === "") {
+          row.review_status = saved.review_status;
+        }
+      }
+      draftNotice.style.display = "none";
+      pendingRestore = null;
+      setMessage("Đã khôi phục nháp. Nhãn và trạng thái rà soát đã được cập nhật.");
+      saveDraft();
+      render(0);
+    });
+
+    $("skip-draft").addEventListener("click", () => {
+      draftNotice.style.display = "none";
+      pendingRestore = null;
+      $("draft-status").textContent = "Đã bỏ qua nháp";
+    });
+
+    $("previous").addEventListener("click", () => {
+      const matches = getMatchingIndices();
+      const position = matches.indexOf(currentIndex);
+      if (position > 0) render(matches[position - 1]);
+    });
+
+    $("next").addEventListener("click", () => {
+      const matches = getMatchingIndices();
+      const position = matches.indexOf(currentIndex);
+      if (position >= 0 && position < matches.length - 1) render(matches[position + 1]);
+    });
+
+    pendingOnly.addEventListener("change", () => render(currentIndex));
+    search.addEventListener("input", () => render(currentIndex));
+    showModel.addEventListener("change", () => render(currentIndex));
+    $("needs-review").addEventListener("change", () => {
+      if (currentIndex < 0) return;
+      rows[currentIndex].review_status = $("needs-review").checked ? REVIEW_STATUS_NEEDS_REVIEW : "";
+      saveDraft();
+      render(currentIndex, true);
+    });
+
+    function download(filename, contents, type) {
+      const blob = new Blob([contents], { type });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function csvCell(value) {
+      const text = value == null ? "" : String(value);
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    }
+
+    $("export-csv").addEventListener("click", () => {
+      if (!rows.length || !schema) return;
+      const csv = [headers, ...rows.map((row) => headers.map((header) => row[header] ?? ""))]
+        .map((record) => record.map(csvCell).join(","))
+        .join("\r\n");
+      download("org_rule_candidates_v2_manual_filled.csv", `\uFEFF${csv}`, "text/csv;charset=utf-8");
+      setMessage("Đã tải org_rule_candidates_v2_manual_filled.csv; file gồm cả mục chưa chấm.");
+    });
+
+    $("export-json").addEventListener("click", () => {
+      if (!rows.length || !schema) return;
+      download("org_rule_candidates_v2_manual_filled.json", JSON.stringify(rows, null, 2), "application/json;charset=utf-8");
+      setMessage("Đã tải org_rule_candidates_v2_manual_filled.json; file gồm cả mục chưa chấm.");
+    });
+
+    $("clear-draft").addEventListener("click", () => {
+      if (!storageKey || !confirm("Xóa nháp của bộ dữ liệu này khỏi trình duyệt? File CSV/JSON đã tải xuống không bị ảnh hưởng.")) return;
+      try {
+        localStorage.removeItem(storageKey);
+        hasSavedDraft = false;
+        $("draft-status").textContent = "Đã xóa nháp trên trình duyệt";
+        $("clear-draft").disabled = true;
+        setMessage("Đã xóa nháp trên trình duyệt. Dữ liệu trên màn hình chưa bị xóa.");
+      } catch (error) {
+        if (error instanceof DOMException) {
+          setMessage("Trình duyệt không cho xóa localStorage.", true);
+          return;
+        }
+        throw error;
+      }
+    });
+
+    async function loadBundledOrgReview() {
+      try {
+        setMessage("Đang nạp dữ liệu và schema ứng viên luật tổ chức...");
+        const [csvResponse, schemaResponse] = await Promise.all([
+          fetch("../data/labeling/org_rule_candidates_v2_manual.csv"),
+          fetch("../data/labeling/org_rule_sender_schema.json"),
+        ]);
+        if (!csvResponse.ok) throw new Error(`Không đọc được CSV (${csvResponse.status}).`);
+        if (!schemaResponse.ok) throw new Error(`Không đọc được schema (${schemaResponse.status}).`);
+
+        const parsed = parseCsv(await csvResponse.text());
+        const ids = new Set();
+        parsed.rows.forEach((row, index) => {
+          const id = String(row.content_id || "").trim();
+          if (!id) throw new Error(`Thiếu content_id ở dòng dữ liệu ${index + 1}.`);
+          if (ids.has(id)) throw new Error(`content_id ${id} bị lặp trong dữ liệu.`);
+          ids.add(id);
+          row.content_id = id;
+          row.manual_sender_type = String(row.manual_sender_type || "").trim();
+          row.review_status = String(row.review_status || "").trim();
+        });
+
+        const loadedSchema = await schemaResponse.json();
+        if (!loadedSchema.fields || !Object.keys(loadedSchema.fields).length) {
+          throw new Error("Schema ứng viên không có trường nhãn.");
+        }
+
+        rows = parsed.rows;
+        headers = parsed.headers;
+        if (!headers.includes("review_status")) headers.push("review_status");
+        schema = loadedSchema;
+        renderAnnotationGuidance();
+        setMessage(`Đã nạp ${rows.length} mục ứng viên luật tổ chức.`);
+        initializeWorkspace();
+      } catch (error) {
+        setMessage(`Không nạp được bộ chấm mặc định: ${error.message}`, true);
+      }
+    }
+
+    loadBundledOrgReview();
+  </script>
+</body>
+</html>

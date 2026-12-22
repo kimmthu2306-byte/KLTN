@@ -1,0 +1,31 @@
+sources:
+  - bank: Agribank
+    account: "1500201113838"
+    period: "2024-09-01 - 2024-09-12"
+    extracted_by: github
+    has_pdf: false
+  - bank: Vietinbank
+    account: "111602391111"
+    period: "2024-09-10 - 2024-09-12"
+    extracted_by: github
+    has_pdf: false
+  - bank: Vietcombank
+    account: "0011001932418"
+    period: "2024-09-13 - 2024-09-30"
+    extracted_by: local
+    has_pdf: true
+  - bank: Vietcombank
+    account: "0011371932538"
+    period: "2024-09-11 - 2024-09-30"
+    extracted_by: local
+    has_pdf: true
+  - bank: BIDV
+    account: "1261122666"
+    period: "2024-09-10 - 2024-09-30"
+    extracted_by: not_extracted
+    has_pdf: true
+  - bank: BIDV
+    account: "1200979797"
+    period: "2024-09-04 - 2024-09-22"
+    extracted_by: not_extracted
+    has_pdf: true

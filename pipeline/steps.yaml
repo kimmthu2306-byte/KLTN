@@ -1,0 +1,1229 @@
+version: 1
+expected_step_count: 44
+omitted_external_ids:
+  X09: "Intentionally omitted; no X09 dependency/input is present in the approved Phase 2 DAG."
+external_inputs:
+  X01:
+    description: "PDF_INPUT_DIR configured in pipeline_config.yaml."
+    paths: ["{PDF_INPUT_DIR}"]
+  X02:
+    description: "Raw source PDFs."
+    paths: ["data/raw/pdf"]
+  X03:
+    description: "Raw GitHub CSV source set."
+    paths: ["data/raw/github"]
+  X04:
+    description: "Existing parsed CSVs/manifests; read-only external artifacts."
+    paths: ["data/interim/extracted", "data/interim/extracted_b1"]
+  X05:
+    description: "Project settings/events config and assign_time source used as an input by C5a/C5b."
+    paths: ["config/settings.yaml", "config/events.yaml", "src/features/assign_time.py"]
+  X06:
+    description: "User-reviewed v2/v3 labels and initial schema approval."
+    paths:
+      - "data/labeling/hand_eval_v2.csv"
+      - "data/labeling/hand_eval_v2_test.csv"
+      - "data/labeling/hand_eval_v2_filled.csv"
+      - "data/labeling/labels_v2.json"
+      - "data/labeling/labels_v3.json"
+  X07:
+    description: "Out-of-DAG v2 labeling inputs."
+    paths: ["data/labeling/to_label_v2.csv", "data/labeling/id_map_v1_v2.csv"]
+  X08:
+    description: "External Ollama service/model; never probed by the runner."
+    paths: []
+  X10:
+    description: "Paired-bootstrap prediction CSV source unresolved."
+    paths: []
+  X11:
+    description: "Legacy immutable inputs read by C11."
+    paths:
+      - "holdout_result_v1/holdout_metrics.json"
+      - "holdout_result_v1/holdout_predictions.csv"
+      - "hybrid_org_rule_result_v1/hybrid_metrics.json"
+  X12:
+    description: "Explicit user confirmation that the C10 regex mismatch was reviewed."
+    paths: []
+  X13:
+    description: "Explicit user permission to read legacy inputs for C11."
+    paths: []
+  X14:
+    description: "Unresolved provenance input consumed by C10."
+    paths: ["outputs/holdout_v3_result_v1/run_metadata.json"]
+  X15:
+    description: "Candidate Vietinbank 17/09 parsed data; inclusion is unresolved."
+    paths: ["data/interim/extracted_b1_vietin_17_candidate"]
+
+steps:
+  - id: D0
+    name: "PDF to CSV preflight (CHECK-ONLY)"
+    kind: DIAGNOSTIC
+    command: "UNRESOLVED: CHECK-ONLY; never execute PDF conversion"
+    inputs: ["{PDF_INPUT_DIR}"]
+    outputs: []
+    optional_outputs: []
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X01, X02, X04, X15]
+    overwrite_behavior: stdout_only
+    shared_dir: []
+    alternates: []
+    gate:
+      type: never_run
+      reason: "D0 is check-only and must never invoke PDF conversion."
+    enabled: true
+    confidence: "CHƯA XÁC ĐỊNH"
+    notes: "The owner confirmed 13 PDF mappings and marked the seven configured PDFs out of scope. This does not authorize running D0."
+
+  - id: D1
+    name: "Profile raw CSV"
+    kind: AUTO
+    command: ["{python}", "src/profile_sao_ke.py", "--input", "data/raw/github", "--output", "reports/coverage"]
+    inputs:
+      - glob: "data/raw/github/*.csv"
+        min_matches: 1
+    outputs:
+      - "reports/coverage/01_file_summary.csv"
+      - "reports/coverage/02_page_stats.csv"
+      - "reports/coverage/03_page_gaps.csv"
+      - "reports/coverage/04_row_issues.csv"
+      - "reports/coverage/05_cross_file.csv"
+      - "reports/coverage/06_daily_totals.csv"
+      - "reports/coverage/clean_all.csv"
+    optional_outputs: ["reports/coverage/clean_all.parquet"]
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X03]
+    overwrite_behavior: overwrite
+    shared_dir: ["reports/coverage"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "BLOCKED-PARTIAL while clean_all.csv is missing and sibling outputs already exist."
+
+  - id: D2
+    name: "Assign VCB transaction times"
+    kind: AUTO
+    command: ["{python}", "src/features/assign_time.py"]
+    inputs:
+      - glob: "data/interim/extracted/Vietcombank-0011001932418-20240913-20240913_parsed_*.csv"
+        min_matches: 1
+      - glob: "data/interim/extracted/Vietcombank-0011001932418-20240914-20240914_parsed_*.csv"
+        min_matches: 1
+    outputs: ["data/processed/vcb_timed.csv"]
+    optional_outputs: []
+    depends_on: []
+    soft_gates: [D0]
+    external_inputs: [X04]
+    overwrite_behavior: overwrite
+    shared_dir: ["data/processed"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Source script writes vcb_timed.csv directly."
+
+  - id: D3
+    name: "Check transaction time order"
+    kind: DIAGNOSTIC
+    command: ["{python}", "src/00_time_order_check.py", "data/processed/vcb_timed.csv"]
+    inputs: ["data/processed/vcb_timed.csv"]
+    outputs: []
+    optional_outputs: []
+    depends_on: [D2]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: stdout_only
+    shared_dir: []
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHƯA XÁC ĐỊNH
+    notes: "stdout-only; runs only with --diagnostics or --only D3."
+
+  - id: D4
+    name: "Find zero-amount rows"
+    kind: AUTO
+    command: "UNRESOLVED: required YYYYMMDD=CSV positional arguments are not confirmed"
+    inputs:
+      - "data/processed/vcb_timed.csv"
+      - glob: "data/interim/extracted/Vietcombank-0011001932418-20240913-20240913_parsed_*.csv"
+        min_matches: 1
+      - glob: "data/interim/extracted/Vietcombank-0011001932418-20240914-20240914_parsed_*.csv"
+        min_matches: 1
+    outputs: ["reports/coverage/zero_amount_rows.csv"]
+    optional_outputs: []
+    depends_on: [D2]
+    soft_gates: [D0]
+    external_inputs: [X04]
+    overwrite_behavior: overwrite
+    shared_dir: ["reports/coverage"]
+    alternates: []
+    gate:
+      type: unresolved
+      reason: "Do not guess the positional input set."
+    enabled: true
+    confidence: CHẮC
+    notes: "The current output validates and is skipped; a missing/invalid output remains UNRESOLVED."
+
+  - id: D5
+    name: "Checksum raw source files"
+    kind: AUTO
+    command: ["{python}", "src/02_checksums.py", "."]
+    inputs: ["data/raw"]
+    outputs: ["checksums.txt"]
+    optional_outputs: []
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X02, X03]
+    overwrite_behavior: overwrite
+    shared_dir: []
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "The source script opens checksums.txt for writing."
+
+  - id: D6
+    name: "Build normalized content IDs"
+    kind: AUTO
+    command: "UNRESOLVED: required YYYYMMDD=CSV positional arguments are not confirmed"
+    inputs:
+      - "data/processed/vcb_timed.csv"
+      - glob: "data/interim/extracted/Vietcombank-0011001932418-20240913-20240913_parsed_*.csv"
+        min_matches: 1
+      - glob: "data/interim/extracted/Vietcombank-0011001932418-20240914-20240914_parsed_*.csv"
+        min_matches: 1
+    outputs:
+      - "data/processed/row_content_id.csv"
+      - "reports/contents/unique_contents.csv"
+    optional_outputs: []
+    depends_on: [D2]
+    soft_gates: [D0]
+    external_inputs: [X04]
+    overwrite_behavior: overwrite
+    shared_dir: ["data/processed", "reports/contents"]
+    alternates: []
+    gate:
+      type: unresolved
+      reason: "Do not guess the positional input set."
+    enabled: true
+    confidence: CHẮC
+    notes: "Existing outputs are validated and skipped; do not resolve the command from a wildcard."
+
+  - id: D7
+    name: "Analyze ordering jitter"
+    kind: DIAGNOSTIC
+    command: ["{python}", "src/04_order_jitter.py", "data/processed/vcb_timed.csv"]
+    inputs: ["data/processed/vcb_timed.csv"]
+    outputs: []
+    optional_outputs: []
+    depends_on: [D2]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: stdout_only
+    shared_dir: []
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHƯA XÁC ĐỊNH
+    notes: "stdout-only; runs only with --diagnostics or --only D7."
+
+  - id: D8
+    name: "Validate interpolation holdout"
+    kind: DIAGNOSTIC
+    command: ["{python}", "src/05_holdout_interp.py", "data/processed/vcb_timed.csv"]
+    inputs: ["data/processed/vcb_timed.csv"]
+    outputs: []
+    optional_outputs: []
+    depends_on: [D2]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: stdout_only
+    shared_dir: []
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHƯA XÁC ĐỊNH
+    notes: "stdout-only; runs only with --diagnostics or --only D8."
+
+  - id: D9a
+    name: "Initialize labeling schema"
+    kind: MANUAL
+    command: ["{python}", "src/06_llm_label.py", "init"]
+    inputs: []
+    outputs: ["data/labeling/labels.json"]
+    optional_outputs: []
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X06]
+    overwrite_behavior: force_flag
+    shared_dir: ["data/labeling"]
+    alternates: []
+    gate:
+      type: manual
+      reason: "Schema requires owner review; never execute via the runner."
+    enabled: true
+    confidence: CHẮC
+    notes: "MANUAL output; force is forbidden."
+
+  - id: D9b
+    name: "Create labeling sample"
+    kind: MANUAL
+    command: ["{python}", "src/06_llm_label.py", "sample"]
+    inputs:
+      - "data/processed/vcb_timed.csv"
+      - "data/processed/row_content_id.csv"
+      - "reports/contents/unique_contents.csv"
+      - "data/labeling/labels.json"
+    outputs:
+      - "data/labeling/to_label.csv"
+      - "data/labeling/hand_eval.csv"
+    optional_outputs: []
+    depends_on: [D2, D6, D9a]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: manual
+    shared_dir: ["data/labeling"]
+    alternates: []
+    gate:
+      type: manual
+      reason: "hand_eval.csv is immutable user labeling."
+    enabled: true
+    confidence: CHẮC
+    notes: "Do not generate or overwrite manual labels."
+
+  - id: D9c
+    name: "Label with local Ollama"
+    kind: EXTERNAL
+    command: ["{python}", "src/06_llm_label.py", "label", "--input", "data/labeling/to_label.csv", "--model", "qwen2.5:7b", "--out", "data/labeling/labels_llm_qwen2.5_7b.jsonl"]
+    inputs:
+      - "data/labeling/to_label.csv"
+      - "data/labeling/labels.json"
+    outputs:
+      - "data/labeling/labels_llm_qwen2.5_7b.jsonl"
+      - "data/labeling/labels_llm_qwen2.5_7b.jsonl.meta.json"
+    optional_outputs: []
+    depends_on: [D9a, D9b]
+    soft_gates: []
+    external_inputs: [X08]
+    overwrite_behavior: append
+    shared_dir: ["data/labeling"]
+    alternates: []
+    gate:
+      type: external_never_auto
+      reason: "No Ollama request is made by this runner."
+    enabled: true
+    confidence: SUY LUẬN
+    notes: "EXTERNAL steps never run; selecting D9c still does not ping Ollama."
+
+  - id: D10
+    name: "Compare LLM and manual labels (stdout)"
+    kind: DIAGNOSTIC
+    command: ["{python}", "src/07_eval_labels.py", "--hand", "data/labeling/hand_eval.csv", "--pred", "data/labeling/labels_llm_qwen2.5_7b.jsonl", "--schema", "data/labeling/labels.json"]
+    inputs:
+      - "data/labeling/hand_eval.csv"
+      - "data/labeling/labels_llm_qwen2.5_7b.jsonl"
+      - "data/labeling/labels.json"
+    outputs: []
+    optional_outputs: []
+    depends_on: [D9a, D9b, D9c]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: stdout_only
+    shared_dir: []
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHƯA XÁC ĐỊNH
+    notes: "NOT-TRACKED by default; stdout is captured under pipeline/logs only when explicitly selected."
+
+  - id: D11
+    name: "TF-IDF baseline report"
+    kind: AUTO
+    command: ["{python}", "src/08_tfidf_baseline.py"]
+    inputs: ["data/labeling/hand_eval_v2.csv"]
+    outputs: ["reports/labeling_tfidf_baseline_v1.md"]
+    optional_outputs: []
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X06]
+    overwrite_behavior: refuse_target
+    shared_dir: ["reports"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Existing report is immutable to the source script."
+
+  - id: D12
+    name: "Grouped cross-validation v2"
+    kind: AUTO
+    command: ["{python}", "src/10_grouped_cv.py", "--dev", "data/labeling/hand_eval_v2.csv", "--out", "cv_grouped_v2"]
+    inputs: ["data/labeling/hand_eval_v2.csv"]
+    outputs:
+      - path: "cv_grouped_v2"
+        members:
+          - "oof_plain.csv"
+          - "oof_grouped.csv"
+          - "cv_grouped.json"
+          - "cv_grouped.md"
+    optional_outputs: []
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X06]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["cv_grouped_v2"]
+    alternates: ["outputs/labeling/cross_validation/grouped/v2"]
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Nested duplicate output is an alternate only; never substitute it for cv_grouped_v2."
+
+  - id: D13
+    name: "Paired bootstrap v2"
+    kind: AUTO
+    command: "UNRESOLVED: required --pred CSV source is not confirmed"
+    inputs: ["data/labeling/hand_eval_v2.csv"]
+    outputs:
+      - path: "paired_v2"
+        members: ["paired_result.json", "paired_result.md"]
+    optional_outputs: []
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X06, X10]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["paired_v2"]
+    alternates: ["outputs/labeling/paired_bootstrap/v2"]
+    gate:
+      type: unresolved
+      reason: "Do not infer the prediction CSV for --pred."
+    enabled: true
+    confidence: SUY LUẬN
+    notes: "Existing root output can be skipped; if absent while an alternate exists, report BLOCKED-AMBIGUOUS."
+
+  - id: D14
+    name: "Sample organization-rule candidates"
+    kind: AUTO
+    command: ["{python}", "src/sample_org_candidates.py"]
+    inputs:
+      - "data/labeling/to_label_v2.csv"
+      - "data/labeling/hand_eval_v2.csv"
+    outputs: ["data/labeling/org_rule_candidates_v2_balanced.csv"]
+    optional_outputs: []
+    depends_on: []
+    soft_gates: []
+    external_inputs: [X06, X07]
+    overwrite_behavior: refuse_target
+    shared_dir: ["data/labeling"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Source script refuses to overwrite an existing target."
+
+  - id: D15
+    name: "Manually review organization-rule candidates"
+    kind: MANUAL
+    command: null
+    inputs: ["data/labeling/org_rule_candidates_v2_balanced.csv"]
+    outputs: ["data/labeling/org_rule_candidates_v2_manual_filled.csv"]
+    optional_outputs: []
+    depends_on: [D14]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: manual
+    shared_dir: ["data/labeling"]
+    alternates: []
+    gate:
+      type: manual
+      reason: "User-filled labels are immutable."
+    enabled: true
+    confidence: CHẮC
+    notes: "Read-only; never generate or overwrite the filled file."
+
+  - id: D16
+    name: "Evaluate organization-rule precision"
+    kind: AUTO
+    command: ["{python}", "src/evaluate_org_rules.py", "--input", "data/labeling/org_rule_candidates_v2_manual_filled.csv", "--json-out", "reports/org_rule_precision.json", "--md-out", "reports/org_rule_precision.md"]
+    inputs: ["data/labeling/org_rule_candidates_v2_manual_filled.csv"]
+    outputs: ["reports/org_rule_precision.json", "reports/org_rule_precision.md"]
+    optional_outputs: []
+    depends_on: [D15]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["reports"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Writes JSON and Markdown directly."
+
+  - id: D17
+    name: "Time sensitivity analysis (disabled)"
+    kind: DISABLED
+    command: "UNRESOLVED: output path and scope are not confirmed"
+    inputs: ["data/processed/vcb_timed.csv"]
+    outputs: []
+    optional_outputs: []
+    depends_on: [D2]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: refuse_dir
+    shared_dir: []
+    alternates: []
+    gate:
+      type: disabled
+      reason: "Phase 2 did not confirm the output contract/path."
+    enabled: false
+    confidence: CHƯA XÁC ĐỊNH
+    notes: "Do not enable or select for execution."
+
+  - id: C1
+    name: "Build global feature table"
+    kind: AUTO
+    command: ["{python}", "src/14_build_features.py", "--analysis-table", "ch3_eda/outputs/tables/t3_0_analysis_table.csv", "--row-content-id", "data/processed/row_content_id.csv", "--vcb-timed", "data/processed/vcb_timed.csv", "--unique-contents", "reports/contents/unique_contents.csv", "--id-map-v1-v2", "data/labeling/id_map_v1_v2.csv", "--comparison-table", "ch3_eda/outputs/tables/t3_6_bank_comparison.csv", "--time-coverage", "ch3_eda/outputs/tables/t3_2_time_coverage.csv", "--dev", "data/labeling/hand_eval_v2.csv", "--old-test-template", "data/labeling/hand_eval_v2_test.csv", "--old-test-filled", "data/labeling/hand_eval_v2_filled.csv", "--org-candidates", "data/labeling/org_rule_candidates_v2_balanced.csv", "--org-candidates-filled", "data/labeling/org_rule_candidates_v2_manual_filled.csv", "--settings", "config/settings.yaml", "--out", "outputs/ch4/4_1"]
+    inputs:
+      - "ch3_eda/outputs/tables/t3_0_analysis_table.csv"
+      - "data/processed/row_content_id.csv"
+      - "data/processed/vcb_timed.csv"
+      - "reports/contents/unique_contents.csv"
+      - "data/labeling/id_map_v1_v2.csv"
+      - "ch3_eda/outputs/tables/t3_6_bank_comparison.csv"
+      - "ch3_eda/outputs/tables/t3_2_time_coverage.csv"
+      - "data/labeling/hand_eval_v2.csv"
+      - "data/labeling/hand_eval_v2_test.csv"
+      - "data/labeling/hand_eval_v2_filled.csv"
+      - "data/labeling/org_rule_candidates_v2_balanced.csv"
+      - "data/labeling/org_rule_candidates_v2_manual_filled.csv"
+      - "config/settings.yaml"
+    outputs:
+      - "outputs/ch4/4_1/features.csv"
+      - "outputs/ch4/4_1/row_content_id_global.csv"
+      - "outputs/ch4/4_1/unique_contents_global.csv"
+      - "outputs/ch4/4_1/id_v2_to_global_v1_crosswalk.csv"
+      - "outputs/ch4/4_1/hand_label_id_validation.csv"
+      - "outputs/ch4/4_1/run_metadata.json"
+    optional_outputs: []
+    depends_on: [D2, D6, D14, D15, E0, E2, E6]
+    soft_gates: []
+    external_inputs: [X05, X06, X07]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/ch4/4_1"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Refuses an existing output directory."
+
+  - id: C2
+    name: "Analyze time-source bias"
+    kind: AUTO
+    command: ["{python}", "src/15_time_source_bias.py", "--features", "outputs/ch4/4_1/features.csv", "--time-coverage", "ch3_eda/outputs/tables/t3_2_time_coverage.csv", "--settings", "config/settings.yaml", "--out", "outputs/ch4/4_1"]
+    inputs:
+      - "outputs/ch4/4_1/features.csv"
+      - "ch3_eda/outputs/tables/t3_2_time_coverage.csv"
+      - "config/settings.yaml"
+    outputs:
+      - "outputs/ch4/4_1/t4_1_time_source_by_channel.csv"
+      - "outputs/ch4/4_1/t4_1_time_source_by_channel.md"
+      - "outputs/ch4/4_1/t4_1_interpolation_by_day.csv"
+      - "outputs/ch4/4_1/f4_1_time_source_share.png"
+      - "outputs/ch4/4_1/run_metadata_15.json"
+    optional_outputs: []
+    depends_on: [C1, E2]
+    soft_gates: []
+    external_inputs: [X05]
+    overwrite_behavior: refuse_target
+    shared_dir: ["outputs/ch4/4_1"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Shares the C1 directory; no sibling target may be overwritten."
+
+  - id: C3
+    name: "B1 ordering check v2"
+    kind: AUTO
+    command: ["{python}", "src/16_b1_order_check.py", "--features", "outputs/ch4/4_1/features.csv", "--settings", "config/settings.yaml", "--out", "outputs/ch4/4_2/16_b1_order_check_v2"]
+    inputs: ["outputs/ch4/4_1/features.csv", "config/settings.yaml"]
+    outputs:
+      - path: "outputs/ch4/4_2/16_b1_order_check_v2"
+        members:
+          - "t4_2_b1_order_check.csv"
+          - "t4_2_b1_order_check.md"
+          - "t4_2_b1_order_bank_summary.csv"
+          - "t4_2_b1_order_bank_summary.md"
+          - "t4_2_b1_order_violation_run_lengths.csv"
+          - "t4_2_b1_order_violation_run_lengths.md"
+          - "f4_2_b1_order_jitter.png"
+          - "run_metadata.json"
+    optional_outputs: []
+    depends_on: [C1]
+    soft_gates: []
+    external_inputs: [X05]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/ch4/4_2/16_b1_order_check_v2"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Requires all eight bundle files."
+
+  - id: C4
+    name: "Build time series v2"
+    kind: AUTO
+    command: ["{python}", "src/17_build_series.py", "--features", "outputs/ch4/4_1/features.csv", "--settings", "config/settings.yaml", "--time-coverage", "ch3_eda/outputs/tables/t3_2_time_coverage.csv", "--interpolation-summary", "outputs/ch4/4_1/t4_1_interpolation_by_day.csv", "--bank-comparison", "ch3_eda/outputs/tables/t3_6_bank_comparison.csv", "--out", "outputs/ch4/4_2/17_build_series_v2"]
+    inputs:
+      - "outputs/ch4/4_1/features.csv"
+      - "config/settings.yaml"
+      - "ch3_eda/outputs/tables/t3_2_time_coverage.csv"
+      - "outputs/ch4/4_1/t4_1_interpolation_by_day.csv"
+      - "ch3_eda/outputs/tables/t3_6_bank_comparison.csv"
+    outputs:
+      - path: "outputs/ch4/4_2/17_build_series_v2"
+        members:
+          - "f4_2_anchor_density.png"
+          - "run_metadata.json"
+          - "series_b1_true_1min.csv"
+          - "series_b1_true_1min.md"
+          - "series_b1_true_5min.csv"
+          - "series_b1_true_5min.md"
+          - "series_vcb_main_1min.csv"
+          - "series_vcb_main_1min.md"
+          - "series_vcb_main_5min.csv"
+          - "series_vcb_main_5min.md"
+          - "series_vcb_secondary_1min.csv"
+          - "series_vcb_secondary_1min.md"
+          - "series_vcb_secondary_5min.csv"
+          - "series_vcb_secondary_5min.md"
+          - "t4_2_anchor_density_by_hour.csv"
+          - "t4_2_anchor_density_by_hour.md"
+          - "t4_2_interpolation_by_day.csv"
+          - "t4_2_interpolation_by_day.md"
+          - "t4_2_interp_run_lengths.csv"
+          - "t4_2_interp_run_lengths.md"
+          - "t4_2_series_validation.csv"
+          - "t4_2_series_validation.md"
+          - "t4_2_tail_hours.csv"
+          - "t4_2_tail_hours.md"
+          - "t4_2_timestamp_ties.csv"
+          - "t4_2_timestamp_ties.md"
+    optional_outputs: []
+    depends_on: [C1, C2, E2, E6]
+    soft_gates: []
+    external_inputs: [X05]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/ch4/4_2/17_build_series_v2"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Requires all 26 bundle files."
+
+  - id: C5a
+    name: "B1 mask/interpolation v4 sensitivity"
+    kind: AUTO
+    csv_dialect:
+      delimiter: ";"
+      decimal: ","
+    command: ["{python}", "src/18_b1_mask_interp.py", "--features", "outputs/ch4/4_1/features.csv", "--settings", "config/settings.yaml", "--interp-runs", "outputs/ch4/4_2/17_build_series_v2/t4_2_interp_run_lengths.csv", "--interpolation-by-day", "outputs/ch4/4_2/17_build_series_v2/t4_2_interpolation_by_day.csv", "--vcb-series", "outputs/ch4/4_2/17_build_series_v2/series_vcb_main_1min.csv", "--assign-time", "src/features/assign_time.py", "--vcb-timed", "data/processed/vcb_timed.csv", "--out", "outputs/ch4/4_2/18_b1_mask_interp_v4_filter_sensitivity"]
+    inputs:
+      - "outputs/ch4/4_1/features.csv"
+      - "config/settings.yaml"
+      - "outputs/ch4/4_2/17_build_series_v2/t4_2_interp_run_lengths.csv"
+      - "outputs/ch4/4_2/17_build_series_v2/t4_2_interpolation_by_day.csv"
+      - "outputs/ch4/4_2/17_build_series_v2/series_vcb_main_1min.csv"
+      - "src/features/assign_time.py"
+      - "data/processed/vcb_timed.csv"
+    outputs:
+      - path: "outputs/ch4/4_2/18_b1_mask_interp_v4_filter_sensitivity"
+        members:
+          - "f4_3_b1_mask_effect.png"
+          - "run_metadata.json"
+          - "t4_2_b1_mask_binning_error.csv"
+          - "t4_2_b1_mask_binning_error.md"
+          - "t4_2_b1_mask_density_error.csv"
+          - "t4_2_b1_mask_density_profile.csv"
+          - "t4_2_b1_mask_filter_rejections.csv"
+          - "t4_2_b1_mask_filter_rejections.md"
+          - "t4_2_b1_mask_interp_error.csv"
+          - "t4_2_b1_mask_interp_error.md"
+          - "t4_2_b1_mask_max_error_case.csv"
+          - "t4_2_b1_mask_noninterpolatable.csv"
+          - "t4_2_b1_mask_segment_iteration_status.csv"
+          - "t4_2_b1_mask_segment_status_simulation.csv"
+          - "t4_2_b1_mask_segment_status_zero_mask.csv"
+          - "t4_2_b1_mask_vcb_density_reweight.csv"
+          - "t4_2_b1_mask_zero_mask_check.csv"
+          - "t4_2_b1_mask_zero_mask_check.md"
+          - "t4_3_b1_mask_counts_32.09_random_rows_filter_off.npz"
+          - "t4_3_b1_mask_counts_32.09_random_rows_filter_on.npz"
+          - "t4_3_b1_mask_counts_32.09_vcb_run_blocks_filter_off.npz"
+          - "t4_3_b1_mask_counts_32.09_vcb_run_blocks_filter_on.npz"
+          - "t4_3_b1_mask_counts_39.31_random_rows_filter_off.npz"
+          - "t4_3_b1_mask_counts_39.31_random_rows_filter_on.npz"
+          - "t4_3_b1_mask_counts_39.31_vcb_run_blocks_filter_off.npz"
+          - "t4_3_b1_mask_counts_39.31_vcb_run_blocks_filter_on.npz"
+    optional_outputs: []
+    depends_on: [C1, C4, D2]
+    soft_gates: []
+    external_inputs: [X05]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/ch4/4_2/18_b1_mask_interp_v4_filter_sensitivity"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "26 required files; no jitter injection flag."
+
+  - id: C5b
+    name: "B1 mask/interpolation v4 jitter"
+    kind: AUTO
+    csv_dialect:
+      delimiter: ";"
+      decimal: ","
+    command: ["{python}", "src/18_b1_mask_interp.py", "--features", "outputs/ch4/4_1/features.csv", "--settings", "config/settings.yaml", "--interp-runs", "outputs/ch4/4_2/17_build_series_v2/t4_2_interp_run_lengths.csv", "--interpolation-by-day", "outputs/ch4/4_2/17_build_series_v2/t4_2_interpolation_by_day.csv", "--vcb-series", "outputs/ch4/4_2/17_build_series_v2/series_vcb_main_1min.csv", "--assign-time", "src/features/assign_time.py", "--vcb-timed", "data/processed/vcb_timed.csv", "--out", "outputs/ch4/4_2/18_b1_mask_interp_v4_jitter", "--inject-jitter"]
+    inputs:
+      - "outputs/ch4/4_1/features.csv"
+      - "config/settings.yaml"
+      - "outputs/ch4/4_2/17_build_series_v2/t4_2_interp_run_lengths.csv"
+      - "outputs/ch4/4_2/17_build_series_v2/t4_2_interpolation_by_day.csv"
+      - "outputs/ch4/4_2/17_build_series_v2/series_vcb_main_1min.csv"
+      - "src/features/assign_time.py"
+      - "data/processed/vcb_timed.csv"
+    outputs:
+      - path: "outputs/ch4/4_2/18_b1_mask_interp_v4_jitter"
+        members:
+          - "f4_3_b1_mask_effect.png"
+          - "run_metadata.json"
+          - "t4_2_b1_mask_binning_error.csv"
+          - "t4_2_b1_mask_binning_error.md"
+          - "t4_2_b1_mask_density_error.csv"
+          - "t4_2_b1_mask_density_profile.csv"
+          - "t4_2_b1_mask_filter_rejections.csv"
+          - "t4_2_b1_mask_filter_rejections.md"
+          - "t4_2_b1_mask_interp_error.csv"
+          - "t4_2_b1_mask_interp_error.md"
+          - "t4_2_b1_mask_max_error_case.csv"
+          - "t4_2_b1_mask_noninterpolatable.csv"
+          - "t4_2_b1_mask_segment_iteration_status.csv"
+          - "t4_2_b1_mask_segment_status_simulation.csv"
+          - "t4_2_b1_mask_segment_status_zero_mask.csv"
+          - "t4_2_b1_mask_vcb_density_reweight.csv"
+          - "t4_2_b1_mask_zero_mask_check.csv"
+          - "t4_2_b1_mask_zero_mask_check.md"
+          - "t4_3_b1_mask_counts_32.09_random_rows_filter_off.npz"
+          - "t4_3_b1_mask_counts_32.09_random_rows_filter_on.npz"
+          - "t4_3_b1_mask_counts_32.09_vcb_run_blocks_filter_off.npz"
+          - "t4_3_b1_mask_counts_32.09_vcb_run_blocks_filter_on.npz"
+          - "t4_3_b1_mask_counts_39.31_random_rows_filter_off.npz"
+          - "t4_3_b1_mask_counts_39.31_random_rows_filter_on.npz"
+          - "t4_3_b1_mask_counts_39.31_vcb_run_blocks_filter_off.npz"
+          - "t4_3_b1_mask_counts_39.31_vcb_run_blocks_filter_on.npz"
+    optional_outputs: []
+    depends_on: [C1, C4, D2]
+    soft_gates: []
+    external_inputs: [X05]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/ch4/4_2/18_b1_mask_interp_v4_jitter"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "26 required files; jitter injection is an explicit CLI flag."
+
+  - id: C6
+    name: "Sample holdout v3"
+    kind: MANUAL
+    command: ["{python}", "src/26_sample_holdout_v3.py"]
+    inputs:
+      - "data/labeling/hand_eval_v2.csv"
+      - "data/labeling/to_label_v2.csv"
+      - "data/labeling/org_rule_candidates_v2_balanced.csv"
+      - "data/labeling/org_rule_candidates_v2_manual_filled.csv"
+      - "data/labeling/hand_eval_v2_test.csv"
+      - "data/labeling/hand_eval_v2_filled.csv"
+      - "data/labeling/labels_v3.json"
+      - "config/settings.yaml"
+    outputs:
+      - "data/labeling/hand_eval_v3_test.csv"
+      - "data/labeling/hand_eval_v3_sampling_meta.csv"
+      - "data/labeling/hand_eval_v3_sampling_meta.json"
+      - "reports/labeling/holdout_v3_sampling.md"
+    optional_outputs: []
+    depends_on: [D14, D15]
+    soft_gates: []
+    external_inputs: [X05, X06, X07]
+    overwrite_behavior: manual
+    shared_dir: ["data/labeling", "reports/labeling"]
+    alternates: []
+    gate:
+      type: manual
+      reason: "Holdout sampling is owner-reviewed and never run automatically."
+    enabled: true
+    confidence: CHẮC
+    notes: "MANUAL; missing outputs are not generated by the runner."
+
+  - id: C7
+    name: "Fill and adjudicate holdout v3 labels"
+    kind: MANUAL
+    command: null
+    inputs:
+      - "data/labeling/hand_eval_v3_test.csv"
+      - "data/labeling/hand_eval_v3_sampling_meta.csv"
+    outputs:
+      - "data/labeling/hand_eval_v3_test_filled.csv"
+      - "data/labeling/hand_eval_v3_test_adjudicated.csv"
+    optional_outputs: []
+    depends_on: [C6]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: manual
+    shared_dir: ["data/labeling"]
+    alternates: []
+    gate:
+      type: manual
+      reason: "Human adjudication files are immutable."
+    enabled: true
+    confidence: SUY LUẬN
+    notes: "Never create, force, or modify manual labels."
+
+  - id: C8
+    name: "Holdout v3 baseline"
+    kind: AUTO
+    command: ["{python}", "src/09_holdout_eval.py", "--dev", "data/labeling/hand_eval_v2.csv", "--test", "data/labeling/hand_eval_v3_test_adjudicated.csv", "--text-col", "text", "--out", "outputs/holdout_v3_result_v1"]
+    inputs:
+      - "data/labeling/hand_eval_v2.csv"
+      - "data/labeling/hand_eval_v3_test_adjudicated.csv"
+    outputs:
+      - path: "outputs/holdout_v3_result_v1"
+        members: ["holdout_metrics.json", "holdout_result.md", "holdout_predictions.csv"]
+    optional_outputs: []
+    depends_on: [C7]
+    soft_gates: []
+    external_inputs: [X06]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/holdout_v3_result_v1"]
+    alternates: ["outputs/labeling/holdout/v3_result_v1"]
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Set PYTHONUTF8=1. Nonzero exit is RAN-WARN only if every required output validates."
+
+  - id: C9
+    name: "Weighted holdout v3 metrics"
+    kind: AUTO
+    command: ["{python}", "src/28_holdout_v3_weighted_metrics.py", "--test", "data/labeling/hand_eval_v3_test_adjudicated.csv", "--sampling-meta", "data/labeling/hand_eval_v3_sampling_meta.csv", "--predictions", "outputs/holdout_v3_result_v1/holdout_predictions.csv", "--out-dir", "outputs/holdout_v3_result_v1", "--n-boot", "10000", "--seed", "42"]
+    inputs:
+      - "data/labeling/hand_eval_v3_test_adjudicated.csv"
+      - "data/labeling/hand_eval_v3_sampling_meta.csv"
+      - "outputs/holdout_v3_result_v1/holdout_predictions.csv"
+    outputs:
+      - path: "outputs/holdout_v3_result_v1"
+        members: ["holdout_weighted_metrics.json", "holdout_weighted_metrics.md", "weighted_run_metadata.json"]
+    optional_outputs: []
+    depends_on: [C6, C7, C8]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: refuse_target
+    shared_dir: ["outputs/holdout_v3_result_v1"]
+    alternates: ["outputs/labeling/holdout/v3_result_v1"]
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Shares the C8 directory; all known sibling targets are protected."
+
+  - id: C10
+    name: "Hybrid holdout v3 evaluation"
+    kind: AUTO
+    command: ["{python}", "src/29_hybrid_v3_eval.py", "--dev", "data/labeling/hand_eval_v2.csv", "--test-original", "data/labeling/hand_eval_v3_test_filled.csv", "--test-adjudicated", "data/labeling/hand_eval_v3_test_adjudicated.csv", "--sampling-meta", "data/labeling/hand_eval_v3_sampling_meta.csv", "--baseline-predictions", "outputs/holdout_v3_result_v1/holdout_predictions.csv", "--baseline-run-metadata", "outputs/holdout_v3_result_v1/run_metadata.json", "--out", "outputs/hybrid_v3_result_v1"]
+    inputs:
+      - "data/labeling/hand_eval_v2.csv"
+      - "data/labeling/hand_eval_v3_test_filled.csv"
+      - "data/labeling/hand_eval_v3_test_adjudicated.csv"
+      - "data/labeling/hand_eval_v3_sampling_meta.csv"
+      - "outputs/holdout_v3_result_v1/holdout_predictions.csv"
+      - "outputs/holdout_v3_result_v1/run_metadata.json"
+    outputs:
+      - path: "outputs/hybrid_v3_result_v1"
+        members: ["hybrid_v3_predictions.csv", "hybrid_v3_metrics.json", "hybrid_v3_result.md", "run_metadata.json"]
+    optional_outputs: []
+    depends_on: [C6, C7, C8]
+    soft_gates: []
+    external_inputs: [X06, X12, X14]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/hybrid_v3_result_v1"]
+    alternates: ["outputs/labeling/hybrid_org_rule/v3_result_v1"]
+    gate:
+      type: confirm_regex
+      reason: "Requires --confirm-regex-reviewed even when forced."
+    enabled: true
+    confidence: CHẮC
+    notes: "Prior run metadata reports a regex mismatch; old user_confirmation is not accepted."
+
+  - id: C11
+    name: "Build labeling summary"
+    kind: AUTO
+    command: ["{python}", "src/30_labeling_summary.py"]
+    inputs:
+      - "data/labeling/labels_v2.json"
+      - "data/labeling/labels_v3.json"
+      - "data/labeling/hand_eval_v2.csv"
+      - "data/labeling/hand_eval_v3_test_adjudicated.csv"
+      - "cv_grouped_v2/cv_grouped.json"
+      - "paired_v2/paired_result.json"
+      - "holdout_result_v1/holdout_metrics.json"
+      - "holdout_result_v1/holdout_predictions.csv"
+      - "hybrid_org_rule_result_v1/hybrid_metrics.json"
+      - "outputs/holdout_v3_result_v1/holdout_metrics.json"
+      - "outputs/holdout_v3_result_v1/holdout_predictions.csv"
+      - "outputs/holdout_v3_result_v1/holdout_weighted_metrics.json"
+      - "outputs/hybrid_v3_result_v1/hybrid_v3_metrics.json"
+      - "reports/org_rule_precision.json"
+    outputs:
+      - path: "reports/labeling/summary_v1"
+        members:
+          - "dev_evaluation.md"
+          - "dev_grouped_5fold_cv.csv"
+          - "holdout_metrics_by_field.csv"
+          - "holdout_per_class_f1.csv"
+          - "hybrid_rule_impact.csv"
+          - "kappa_comparison.csv"
+          - "label_schema_and_distribution.csv"
+          - "label_schema_and_distribution.md"
+          - "organization_rule_precision.csv"
+          - "README.md"
+          - "sender_type_confusion_matrices.csv"
+          - "figures/kappa_comparison_by_split.png"
+          - "figures/sender_type_holdout_confusion.png"
+    optional_outputs: []
+    depends_on: [C8, C9, C10, D12, D13, D16]
+    soft_gates: []
+    external_inputs: [X06, X11, X13]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["reports/labeling/summary_v1"]
+    alternates: []
+    gate:
+      type: allow_legacy_inputs
+      reason: "Requires explicit --allow-legacy-inputs before any run."
+    enabled: true
+    confidence: CHẮC
+    notes: "Reads legacy v1 inputs; never regenerate those inputs."
+
+  - id: C12
+    name: "Chapter 4 diagnostics bundle"
+    kind: AUTO
+    command: ["{python}", "src/41_ch4_diagnostics_v1.py"]
+    inputs:
+      - "data/processed/vcb_timed.csv"
+      - "outputs/ch4/4_2/17_build_series_v2/series_vcb_main_5min.csv"
+      - "outputs/ch4/4_2/17_build_series_v2/series_vcb_secondary_5min.csv"
+    outputs:
+      - path: "outputs/ch4/4_2/analysis_bundle_v3"
+        members:
+          - "t4_2_order_by_day_and_source.csv"
+          - "t4_2_local_deviation_by_source.csv"
+          - "t4_2_holdout_interpolation_metrics.csv"
+          - "t4_2_5min_series_description.csv"
+          - "t4_2_5min_series_comparison.csv"
+          - "t4_2_statement_event_date_check.csv"
+          - "t4_2_20240914_tail_summary.csv"
+          - "t4_2_20240914_last_20_rows.csv"
+          - "f4_2_vcb_5min_main_secondary.png"
+          - "run_metadata.json"
+    optional_outputs: []
+    depends_on: [D2, C4]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: refuse_dir
+    shared_dir: ["outputs/ch4/4_2/analysis_bundle_v3"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Requires eight CSVs, PNG, and JSON metadata."
+
+  - id: E0
+    name: "Build canonical analysis table"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.00_build_analysis_table"]
+    inputs:
+      - "data/processed/vcb_timed.csv"
+      - glob: "data/interim/extracted_b1/*.csv"
+        min_matches: 1
+      - glob: "data/raw/github/*.csv"
+        min_matches: 1
+    outputs:
+      - "ch3_eda/outputs/tables/t3_0_analysis_table.csv"
+      - "ch3_eda/outputs/tables/t3_0_analysis_table.md"
+      - "ch3_eda/outputs/logs/run_metadata.json"
+    optional_outputs: []
+    depends_on: [D2]
+    soft_gates: [D0]
+    external_inputs: [X03, X04]
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/logs"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Builds/overwrites the canonical table and metadata."
+
+  - id: E1
+    name: "Amount distribution (31)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.31_amount_distribution"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_1_amount_summary.csv"
+      - "ch3_eda/outputs/tables/t3_1_amount_summary.md"
+      - "ch3_eda/outputs/tables/t3_1_distribution_fits.csv"
+      - "ch3_eda/outputs/tables/t3_1_distribution_fits.md"
+      - "ch3_eda/outputs/figures/f3_1_amount_distribution.png"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/figures"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Uses common table/figure output directories."
+
+  - id: E2
+    name: "Time patterns (32)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.32_time_patterns"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_2_hourly_patterns.csv"
+      - "ch3_eda/outputs/tables/t3_2_hourly_patterns.md"
+      - "ch3_eda/outputs/tables/t3_2_daily_patterns.csv"
+      - "ch3_eda/outputs/tables/t3_2_daily_patterns.md"
+      - "ch3_eda/outputs/tables/t3_2_time_coverage.csv"
+      - "ch3_eda/outputs/tables/t3_2_time_coverage.md"
+      - "ch3_eda/outputs/tables/t3_2_daily_by_event_time.csv"
+      - "ch3_eda/outputs/tables/t3_2_daily_by_event_time.md"
+      - "ch3_eda/outputs/tables/t3_2_hourly_all.csv"
+      - "ch3_eda/outputs/tables/t3_2_hourly_all.md"
+      - "ch3_eda/outputs/tables/t3_2_hour_by_date.csv"
+      - "ch3_eda/outputs/tables/t3_2_hour_by_date.md"
+      - "ch3_eda/outputs/figures/f3_2_hourly_patterns.png"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/figures"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Requires all 13 files."
+
+  - id: E3
+    name: "Channel summary (33)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.33_channels"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_3_channels.csv"
+      - "ch3_eda/outputs/tables/t3_3_channels.md"
+      - "ch3_eda/outputs/figures/f3_3_channels.png"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/figures"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Uses common table/figure output directories."
+
+  - id: E4
+    name: "Concentration (34)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.34_concentration"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_4_concentration.csv"
+      - "ch3_eda/outputs/tables/t3_4_concentration.md"
+      - "ch3_eda/outputs/tables/t3_4_lorenz_points.csv"
+      - "ch3_eda/outputs/tables/t3_4_lorenz_points.md"
+      - "ch3_eda/outputs/tables/t3_4_cohort_gini.csv"
+      - "ch3_eda/outputs/tables/t3_4_cohort_gini.md"
+      - "ch3_eda/outputs/figures/f3_4_lorenz_concentration.png"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/figures"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Requires all seven files."
+
+  - id: E5
+    name: "Benford and amount summaries (35)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.35_benford"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_5_benford_digits.csv"
+      - "ch3_eda/outputs/tables/t3_5_benford_digits.md"
+      - "ch3_eda/outputs/tables/t3_5_benford_chisquare.csv"
+      - "ch3_eda/outputs/tables/t3_5_benford_chisquare.md"
+      - "ch3_eda/outputs/tables/t3_9_most_common_amounts.csv"
+      - "ch3_eda/outputs/tables/t3_9_most_common_amounts.md"
+      - "ch3_eda/outputs/tables/t3_10_benford_nonround_summary.csv"
+      - "ch3_eda/outputs/tables/t3_10_benford_nonround_summary.md"
+      - "ch3_eda/outputs/tables/t3_10_benford_nonround_digits.csv"
+      - "ch3_eda/outputs/tables/t3_10_benford_nonround_digits.md"
+      - "ch3_eda/outputs/tables/t3_11_benford_by_magnitude.csv"
+      - "ch3_eda/outputs/tables/t3_11_benford_by_magnitude.md"
+      - "ch3_eda/outputs/figures/f3_5_benford_first_digit.png"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/figures"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Requires all 13 files."
+
+  - id: E6
+    name: "Bank comparison (36)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.36_bank_comparison"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_6_bank_comparison.csv"
+      - "ch3_eda/outputs/tables/t3_6_bank_comparison.md"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Writes shared table targets."
+
+  - id: E7
+    name: "Supplemental amount plots (37)"
+    kind: AUTO
+    command: ["{python}", "ch3_eda/37_plot_amount_distribution.py", "--input", "ch3_eda/outputs/tables/t3_0_analysis_table.csv", "--group-col", "cohort", "--amount-col", "amount_in", "--out-prefix", "ch3_eda/outputs/f3_1"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/figures/f3_1_hist.png"
+      - "ch3_eda/outputs/figures/f3_1_ccdf.png"
+      - "ch3_eda/outputs/tables/f3_1_stats.csv"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: refuse_target
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/figures"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Refuses if any target exists."
+
+  - id: E8
+    name: "Amount threshold shares (38)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.38_amount_threshold_shares"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_7_amount_threshold_shares.csv"
+      - "ch3_eda/outputs/tables/t3_7_amount_threshold_shares.md"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: refuse_target
+    shared_dir: ["ch3_eda/outputs/tables"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Refuses if either target exists."
+
+  - id: E9
+    name: "Event-time figures (39)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.39_event_time_figures"]
+    inputs:
+      - "ch3_eda/outputs/tables/t3_2_daily_by_event_time.csv"
+      - "ch3_eda/outputs/tables/t3_2_hourly_all.csv"
+      - "ch3_eda/outputs/tables/t3_2_hour_by_date.csv"
+      - "config/events.yaml"
+    outputs:
+      - path: "ch3_eda/outputs/event_time_figures_v1"
+        members:
+          - "figures/f3_2_daily_event_time_transaction_counts.png"
+          - "figures/f3_3_A_hourly_counts_by_time_source.png"
+          - "figures/f3_4_hourly_event_time_series.png"
+          - "tables/t3_8_A_statement_vs_event_date.csv"
+          - "tables/t3_8_A_statement_vs_event_date.md"
+          - "logs/run_metadata.json"
+    optional_outputs: []
+    depends_on: [E2]
+    soft_gates: []
+    external_inputs: [X05]
+    overwrite_behavior: refuse_dir
+    shared_dir: ["ch3_eda/outputs/event_time_figures_v1"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "events: [] means no event overlay; this does not remove required outputs."
+
+  - id: E10
+    name: "Bank detail (40)"
+    kind: AUTO
+    command: ["{python}", "-m", "ch3_eda.40_bank_detail"]
+    inputs: ["ch3_eda/outputs/tables/t3_0_analysis_table.csv"]
+    outputs:
+      - "ch3_eda/outputs/tables/t3_12_bank_amount_quantiles.csv"
+      - "ch3_eda/outputs/tables/t3_12_bank_amount_quantiles.md"
+      - "ch3_eda/outputs/tables/t3_13_bank_threshold_shares.csv"
+      - "ch3_eda/outputs/tables/t3_13_bank_threshold_shares.md"
+      - "ch3_eda/outputs/tables/t3_14_bank_key_denominations.csv"
+      - "ch3_eda/outputs/tables/t3_14_bank_key_denominations.md"
+      - "ch3_eda/outputs/tables/t3_14_bank_most_common_amounts.csv"
+      - "ch3_eda/outputs/tables/t3_14_bank_most_common_amounts.md"
+      - "ch3_eda/outputs/tables/t3_15_bank_nonround_benford_summary.csv"
+      - "ch3_eda/outputs/tables/t3_15_bank_nonround_benford_summary.md"
+      - "ch3_eda/outputs/tables/t3_15_bank_nonround_benford_digits.csv"
+      - "ch3_eda/outputs/tables/t3_15_bank_nonround_benford_digits.md"
+      - "ch3_eda/outputs/tables/t3_16_bank_temporal_patterns.csv"
+      - "ch3_eda/outputs/tables/t3_16_bank_temporal_patterns.md"
+      - "ch3_eda/outputs/figures/f3_6_amount_ecdf_by_bank.png"
+      - "ch3_eda/outputs/figures/f3_7_bank_temporal_patterns.png"
+    optional_outputs: []
+    depends_on: [E0]
+    soft_gates: []
+    external_inputs: []
+    overwrite_behavior: overwrite
+    shared_dir: ["ch3_eda/outputs/tables", "ch3_eda/outputs/figures"]
+    alternates: []
+    gate: null
+    enabled: true
+    confidence: CHẮC
+    notes: "Uses load_analysis_table() and writes shared table/figure directories."

@@ -1,0 +1,15 @@
+python: "current"
+PDF_INPUT_DIR: "data/raw/pdf"
+pdf_out_of_scope:
+  - "Ngày 18.09.2024_Tài khoản CT1111.pdf"
+  - "Sao-ke-Vietinbank-ngay-13-15-9.pdf"
+  - "Thong tin ung ho qua STK Vietcombank USD 0011371932538 tu 11.09 den 30.09.2024.pdf"
+  - "Thong tin ung ho qua STK Vietinbank 111602391111 - CT1111 ngay 23.09.2024 TK CT1111.pdf"
+  - "Thong tin ung ho qua STK Vietinbank 111602391111 - CT1111 tu ngay 19.09 den 22.09.2024.pdf"
+  - "Thong tin ung ho qua STK Vietinbank 111602391111 - CT1111 tu ngay 24.09 den 29.09.2024.pdf"
+  - "vietin.pdf"
+pdf_mapping_confirmation:
+  confirmed_by_user: false
+  mapped_pdf_count: 13
+  status: "SUY LUẬN"
+  note: "The 13 account/date mappings remain inferred and require source-owner confirmation; D0 remains CHECK-ONLY and is never executed."
